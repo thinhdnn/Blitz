@@ -21,7 +21,7 @@ use crate::secrets::SecretsStore;
 
 use super::pipeline::{send_request_with_options, ExecutionHints, SendError, SendOptions};
 
-#[derive(Debug, Clone, PartialEq, serde::Serialize)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RunnerItemResult {
     pub request_id: Uuid,
     pub name: String,
@@ -35,6 +35,10 @@ pub struct RunnerItemResult {
     pub test_results: Vec<TestResult>,
     pub response_headers: Vec<(String, String)>,
     pub response_preview: String,
+    /// Body as sent, shown in the results list. Never serialized: exported reports
+    /// must not start carrying credentials from login bodies.
+    #[serde(skip)]
+    pub request_body: String,
     pub iteration: usize,
 }
 
@@ -249,7 +253,7 @@ fn response_console_line(msg: &str, status: u16) -> ConsoleLine {
 }
 
 fn item_passed(view: &ResponseView) -> bool {
-    if view.error.is_some() {
+    if view.error.is_some() || view.script_error.is_some() {
         return false;
     }
     if view.status_text == "SKIPPED" {
@@ -294,7 +298,15 @@ pub fn ordered_requests(col: &Collection) -> Vec<RequestDraft> {
         .collect()
 }
 
-fn preview_snippet(s: &str, max_chars: usize) -> String {
+/// Body of a request that got no response, so there is no `sent_body` to show.
+pub(crate) fn unsent_body(req: &RequestDraft, ctx: &VariableContext) -> String {
+    match req.body_mode {
+        crate::core::request::BodyMode::Raw => preview_snippet(&ctx.resolve_string(&req.body), 2000),
+        _ => String::new(),
+    }
+}
+
+pub(crate) fn preview_snippet(s: &str, max_chars: usize) -> String {
     let trimmed = s.trim();
     if trimmed.chars().count() <= max_chars {
         trimmed.to_string()
@@ -660,6 +672,7 @@ pub fn run_collection_with_config(
                     error: res.error,
                     test_results: vec![],
                     response_headers: vec![],
+                    request_body: preview_snippet(&body, 2000),
                     response_preview: preview_snippet(&res.body_json, 2000),
                     iteration: iter + 1,
                 });
@@ -688,6 +701,7 @@ pub fn run_collection_with_config(
                             error: None,
                             test_results: vec![],
                             response_headers: vec![],
+                            request_body: String::new(),
                             response_preview: preview_snippet(&summary, 2000),
                             iteration: iter + 1,
                         });
@@ -707,6 +721,7 @@ pub fn run_collection_with_config(
                             error: Some(e),
                             test_results: vec![],
                             response_headers: vec![],
+                            request_body: String::new(),
                             response_preview: String::new(),
                             iteration: iter + 1,
                         });
@@ -731,6 +746,7 @@ pub fn run_collection_with_config(
                     error: None,
                     test_results: vec![],
                     response_headers: vec![],
+                    request_body: String::new(),
                     response_preview: format!("Skipped interactive/session protocol ({label}) in batch runner."),
                     iteration: iter + 1,
                 });
@@ -779,9 +795,10 @@ pub fn run_collection_with_config(
                             status: Some(view.status),
                             elapsed_ms: Some(view.elapsed_ms),
                             passed,
-                            error: view.error.clone(),
+                            error: view.error.clone().or_else(|| view.script_error.clone()),
                             test_results: view.test_results.clone(),
                             response_headers: view.headers.clone(),
+                            request_body: preview_snippet(view.sent_body.as_deref().unwrap_or(""), 2000),
                             response_preview: preview_snippet(&view.body, 2000),
                             iteration: iter + 1,
                         });
@@ -808,6 +825,7 @@ pub fn run_collection_with_config(
                             error: Some(e.to_string()),
                             test_results: vec![],
                             response_headers: vec![],
+                            request_body: unsent_body(req, ctx),
                             response_preview: String::new(),
                             iteration: iter + 1,
                         });
@@ -926,6 +944,7 @@ mod tests {
                         TestResult { name: "t2".into(), passed: true, message: "ok".into() },
                     ],
                     response_headers: vec![],
+                    request_body: String::new(),
                     response_preview: "{}".into(),
                     iteration: 1,
                 },
@@ -943,6 +962,7 @@ mod tests {
                         TestResult { name: "t3".into(), passed: false, message: "500".into() },
                     ],
                     response_headers: vec![],
+                    request_body: String::new(),
                     response_preview: "err".into(),
                     iteration: 1,
                 },
@@ -957,6 +977,39 @@ mod tests {
         assert_eq!(rep.total_assertions(), 3);
         assert_eq!(rep.passed_assertions(), 2);
         assert_eq!(rep.failed_assertions(), 1);
+    }
+
+    #[test]
+    fn throwing_test_script_is_an_error_on_a_200_response() {
+        use std::io::{Read, Write};
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let url = format!("http://{}/", listener.local_addr().unwrap());
+        let server = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            let _ = sock.read(&mut [0u8; 4096]);
+            sock.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\nConnection: close\r\n\r\n{}")
+                .unwrap();
+        });
+        let mut col = Collection::new("Broken script");
+        col.add_request(RequestDraft {
+            name: "Broken".into(),
+            url,
+            test_script: "pm.test('ok', () => {}); notDefinedHelper();".into(),
+            ..Default::default()
+        });
+        let rep = run_collection_with_config(
+            &col,
+            &mut VariableContext::default(),
+            &mut CookieJar::default(),
+            None,
+            None,
+            &RunnerConfig::default(),
+        );
+        server.join().unwrap();
+        let r = &rep.results[0];
+        assert_eq!(r.status, Some(200));
+        assert!(!r.passed);
+        assert!(r.error.as_deref().unwrap_or("").contains("notDefinedHelper"), "{:?}", r.error);
     }
 
     #[test]
