@@ -291,6 +291,7 @@ pub fn handle_mcp_message(req: &JsonValue) -> Option<JsonValue> {
             let tool_name = params.get("name").and_then(|n| n.as_str()).unwrap_or("");
             let arguments = params.get("arguments").cloned().unwrap_or(json!({}));
 
+            let _ = take_images();
             let tool_res = execute_mcp_tool(tool_name, &arguments);
             let images = take_images();
             match tool_res {
@@ -363,6 +364,32 @@ pub fn handle_mcp_message(req: &JsonValue) -> Option<JsonValue> {
 }
 
 /// Tools exposed by Blitz to agents.
+/// Sorted names of every MCP tool this binary exposes.
+pub fn mcp_tool_names() -> Vec<String> {
+    let mut names: Vec<String> = list_mcp_tools()
+        .into_iter()
+        .filter_map(|t| t.get("name").and_then(|n| n.as_str()).map(String::from))
+        .collect();
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// Tools present in `current` that were not in `seen`.
+/// Returns empty when `seen` is empty so first-time installs and upgrades from
+/// versions before tracking existed seed silently instead of listing every tool.
+pub fn new_mcp_tools(seen: &[String], current: &[String]) -> Vec<String> {
+    if seen.is_empty() {
+        return Vec::new();
+    }
+    let known: std::collections::HashSet<&str> = seen.iter().map(String::as_str).collect();
+    current
+        .iter()
+        .filter(|name| !known.contains(name.as_str()))
+        .cloned()
+        .collect()
+}
+
 fn list_mcp_tools() -> Vec<JsonValue> {
     vec![
         json!({
@@ -2002,6 +2029,7 @@ fn execute_mcp_tool_with_store(
                 cookie_jar: Some(&mut jar),
                 inherited_pre,
                 inherited_post,
+                workspace_root: Some(store.root()),
                 ..Default::default()
             };
 
@@ -2174,6 +2202,7 @@ fn execute_mcp_tool_with_store(
             let mut jar = snapshot.cookies.clone();
             let send_opts = SendOptions {
                 cookie_jar: Some(&mut jar),
+                workspace_root: Some(store.root()),
                 ..Default::default()
             };
 
@@ -2877,6 +2906,7 @@ fn execute_mcp_tool_with_store(
                 iterations,
                 delay_ms,
                 data_file: String::new(),
+                workspace_root: Some(store.root().to_path_buf()),
                 ..Default::default()
             };
             let mut jar = snapshot.cookies.clone();
@@ -3015,6 +3045,7 @@ fn execute_mcp_tool_with_store(
                                 &mut ctx,
                                 SendOptions {
                                     cookie_jar: Some(&mut jar),
+                                    workspace_root: Some(store.root()),
                                     ..Default::default()
                                 },
                             ).map_err(|e| format!("Execute request to capture response: {e}"))?;
@@ -3119,7 +3150,7 @@ fn execute_mcp_tool_with_store(
                 }
             }
 
-            let report = run_performance(&perf_col, &ctx, vus, std::time::Duration::from_secs(duration_secs));
+            let report = run_performance(&perf_col, &ctx, vus, std::time::Duration::from_secs(duration_secs), Some(store.root()));
 
             let total = report.total_requests;
             let dur_actual = report.duration_secs.max(1);

@@ -424,6 +424,20 @@ pub fn Workbench() -> Element {
                 cur_settings.last_seen_version = crate::core::CURRENT_VERSION.to_string();
                 dirty = true;
             }
+            if !capturing {
+                let current_tools = crate::core::mcp_server::mcp_tool_names();
+                let added_tools =
+                    crate::core::mcp_server::new_mcp_tools(&cur_settings.last_seen_mcp_tools, &current_tools);
+                if !added_tools.is_empty() {
+                    let mut st_mcp = st;
+                    st_mcp.mcp_install_status.set(None);
+                    st_mcp.new_mcp_tools_modal.set(added_tools);
+                }
+                if cur_settings.last_seen_mcp_tools != current_tools {
+                    cur_settings.last_seen_mcp_tools = current_tools;
+                    dirty = true;
+                }
+            }
             if dirty {
                 let mut st_wn = st;
                 let mut app_settings_sig = app_settings;
@@ -3905,6 +3919,7 @@ pub fn Workbench() -> Element {
                                 let cur_cols = collections();
                                 let cur_envs = environments();
                                 let cur_globals = vars().global;
+                                let root = data_root();
                                 let mut st_res = st;
                                 spawn(async move {
                                     let res = tokio::task::spawn_blocking(move || {
@@ -3913,6 +3928,7 @@ pub fn Workbench() -> Element {
                                         let rebasing = is_rebase_in_progress(&clone_path);
                                         if remaining.is_empty() && !rebasing {
                                             let loaded = load_synced_tree_with_secrets(
+                                                std::path::Path::new(&root),
                                                 &clone_path,
                                                 &cur_cols,
                                                 &cur_envs,
@@ -3973,6 +3989,7 @@ pub fn Workbench() -> Element {
                             environments: environments(),
                             vars: vars(),
                             active_env_id: active_env_id(),
+                            data_root: data_root(),
                             on_change: move |updated_col: Collection| {
                                 let mut cols = collections();
                                 if let Some(slot) = cols.iter_mut().find(|c| c.id == updated_col.id) {
