@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Todo Demo (nested folders)",
-    "description": "Demo for the Collection Runner: 3-level folders, setNextRequest loops, slow and failing requests. Uses the public mock APIs jsonplaceholder.typicode.com and dummyjson.com; writes are simulated and never stored.",
+    "description": "Demo for the Collection Runner: 3-level folders, setNextRequest loops, Postman-style scripts, slow and failing requests. Uses the public mock APIs jsonplaceholder.typicode.com and dummyjson.com; writes are simulated and never stored.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -341,6 +341,266 @@
           ]
         }
       ]
+    },
+    {
+      "name": "Postman Scripts",
+      "item": [
+        {
+          "name": "Dynamic Variables",
+          "item": [
+            {
+              "name": "Create todo with random data",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const sent = JSON.parse(pm.request.body.raw);",
+                      "const created = pm.response.json();",
+                      "",
+                      "pm.test(\"every dynamic variable was filled in\", function () {",
+                      "    [\"title\", \"owner\", \"email\", \"company\", \"iban\", \"dueDate\"].forEach(function (key) {",
+                      "        pm.expect(sent[key], key).to.be.a(\"string\").and.to.have.length.above(0);",
+                      "        pm.expect(sent[key], key).to.not.include(\"{{\");",
+                      "    });",
+                      "});",
+                      "pm.test(\"the server got the same values\", function () {",
+                      "    pm.expect(created.email).to.eql(sent.email);",
+                      "    pm.expect(created.iban).to.eql(sent.iban);",
+                      "});",
+                      "pm.test(\"replaceIn works in scripts\", function () {",
+                      "    pm.expect(pm.variables.replaceIn(\"{{$randomCompanyName}}\")).to.not.include(\"{{\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "url": "{{baseUrl}}/todos",
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"userId\": {{$randomInt}},\n  \"title\": \"{{$randomLoremSentence}}\",\n  \"owner\": \"{{$randomFullName}}\",\n  \"email\": \"{{$randomEmail}}\",\n  \"company\": \"{{$randomCompanyName}}\",\n  \"iban\": \"{{$randomBankAccountIban}}\",\n  \"dueDate\": \"{{$isoTimestamp}}\",\n  \"completed\": false\n}",
+                  "options": {
+                    "raw": {
+                      "language": "json"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "name": "Waits",
+          "item": [
+            {
+              "name": "Wait with setTimeout",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"startedAt\", String(Date.now()));",
+                      "setTimeout(function () {",
+                      "    pm.collectionVariables.set(\"sentAt\", String(Date.now()));",
+                      "}, 2000);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"waited at least 2 seconds before sending\", function () {",
+                      "    const waited = Number(pm.collectionVariables.get(\"sentAt\")) - Number(pm.collectionVariables.get(\"startedAt\"));",
+                      "    pm.expect(waited).to.be.at.least(1990);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/todos/1"
+              }
+            },
+            {
+              "name": "Wait with a while loop",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"startedAt\", String(Date.now()));",
+                      "const until = Date.now() + 2000;",
+                      "while (Date.now() < until) {}",
+                      "pm.collectionVariables.set(\"sentAt\", String(Date.now()));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"waited at least 2 seconds before sending\", function () {",
+                      "    const waited = Number(pm.collectionVariables.get(\"sentAt\")) - Number(pm.collectionVariables.get(\"startedAt\"));",
+                      "    pm.expect(waited).to.be.at.least(1990);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/todos/1"
+              }
+            },
+            {
+              "name": "Wait with await",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.collectionVariables.set(\"startedAt\", String(Date.now()));",
+                      "await new Promise((resolve) => setTimeout(resolve, 2000));",
+                      "pm.collectionVariables.set(\"sentAt\", String(Date.now()));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status is 200\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "});",
+                      "pm.test(\"waited at least 2 seconds before sending\", function () {",
+                      "    const waited = Number(pm.collectionVariables.get(\"sentAt\")) - Number(pm.collectionVariables.get(\"startedAt\"));",
+                      "    pm.expect(waited).to.be.at.least(1990);",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/todos/1"
+              }
+            }
+          ],
+          "description": "Each pre-request script waits 2 seconds before the request is sent."
+        },
+        {
+          "name": "Assertions",
+          "item": [
+            {
+              "name": "Value assertions",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "const todo = pm.response.json();",
+                      "",
+                      "pm.test(\"exist and type\", function () {",
+                      "    pm.expect(todo.id).to.exist.and.to.be.a(\"number\");",
+                      "    pm.expect(todo.missing).to.not.exist;",
+                      "});",
+                      "pm.test(\"length\", function () {",
+                      "    pm.expect(todo.title).to.have.length.above(5);",
+                      "    pm.expect(Object.keys(todo)).to.have.lengthOf.at.least(4);",
+                      "});",
+                      "pm.test(\"property value\", function () {",
+                      "    pm.expect(todo).to.have.property(\"id\").that.equals(1);",
+                      "});",
+                      "pm.test(\"members and closeTo\", function () {",
+                      "    pm.expect([3, 1, 2]).to.have.members([1, 2, 3]);",
+                      "    pm.expect(todo.id + 0.05).to.be.closeTo(1, 0.1);",
+                      "});",
+                      "pm.test(\"lodash is available as _\", function () {",
+                      "    pm.expect(_.omit(todo, [\"title\", \"completed\"])).to.eql({ userId: 1, id: 1 });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/todos/1"
+              }
+            },
+            {
+              "name": "Response assertions",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test(\"status\", function () {",
+                      "    pm.response.to.have.status(200);",
+                      "    pm.response.to.not.have.status(404);",
+                      "    pm.response.to.not.be.error;",
+                      "});",
+                      "pm.test(\"headers and time\", function () {",
+                      "    pm.response.to.have.header(\"Content-Type\");",
+                      "    pm.response.to.have.responseTime.below(10000);",
+                      "});",
+                      "pm.test(\"JSON body by path\", function () {",
+                      "    pm.response.to.have.jsonBody(\"title\");",
+                      "    pm.response.to.have.jsonBody(\"id\", 1);",
+                      "});",
+                      "pm.test(\"JSON schema\", function () {",
+                      "    pm.response.to.have.jsonSchema({",
+                      "        type: \"object\",",
+                      "        required: [\"userId\", \"id\", \"title\", \"completed\"],",
+                      "        properties: {",
+                      "            id: { type: \"integer\" },",
+                      "            title: { type: \"string\" },",
+                      "            completed: { type: \"boolean\" }",
+                      "        }",
+                      "    });",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/todos/1"
+              }
+            }
+          ]
+        }
+      ],
+      "description": "Scripts written the Postman way: dynamic variables, waits before sending, and Chai / response assertions. Every test here should pass."
     },
     {
       "name": "Runner Features",
