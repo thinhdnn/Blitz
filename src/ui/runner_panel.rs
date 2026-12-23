@@ -26,6 +26,7 @@ pub enum RunnerEvent {
         environment_id: Option<Uuid>,
         iterations: usize,
         delay_ms: u64,
+        timeout_ms: Option<u64>,
         data_file: String,
         stop_on_error: bool,
         persist_vars: bool,
@@ -354,6 +355,8 @@ pub fn RunnerPanel(
     let mut iterations = use_signal(|| recorded.map_or(1, |r| r.iterations));
     let mut delay_ms = use_signal(|| recorded.map_or(0, |r| r.delay_ms));
     let mut data_file = use_signal(String::new);
+    // None = each request keeps its own timeout.
+    let mut timeout_ms = use_signal(|| None::<u64>);
     let mut data_editor_open = use_signal(|| false);
     let mut data_draft = use_signal(String::new);
     // Which file `data_draft` belongs to ("" = a new one), and whether it has unsaved edits.
@@ -660,6 +663,19 @@ pub fn RunnerPanel(
                         }
 
                         div { class: "runner-field",
+                            label { class: "hint", "Request timeout (ms, 0 = none)" }
+                            input {
+                                r#type: "number",
+                                min: "0",
+                                step: "1000",
+                                placeholder: "Use each request's own",
+                                title: "Applies to every HTTP request in this run. Leave empty to keep each request's own timeout.",
+                                value: timeout_ms().map(|ms| ms.to_string()).unwrap_or_default(),
+                                oninput: move |evt| timeout_ms.set(evt.value().trim().parse().ok()),
+                            }
+                        }
+
+                        div { class: "runner-field",
                             div { class: "runner-field-header",
                                 label { class: "hint", "Data File (CSV or JSON array)" }
                                 match &data_status {
@@ -827,6 +843,7 @@ pub fn RunnerPanel(
                                                     environment_id: sel_env(),
                                                     iterations: iterations(),
                                                     delay_ms: delay_ms(),
+                                                    timeout_ms: timeout_ms(),
                                                     data_file: data_file(),
                                                     stop_on_error: stop_on_error(),
                                                     persist_vars: persist_vars(),
@@ -1332,6 +1349,7 @@ pub fn RunnerPanel(
                                 let s_env = sel_env();
                                 let iters = iterations();
                                 let del = delay_ms();
+                                let timeout = timeout_ms();
                                 let df = data_file();
                                 let stop_e = stop_on_error();
                                 let pers_v = persist_vars();
@@ -1354,6 +1372,7 @@ pub fn RunnerPanel(
                                                     environment_id: s_env,
                                                     iterations: iters,
                                                     delay_ms: del,
+                                                    timeout_ms: timeout,
                                                     data_file: df.clone(),
                                                     stop_on_error: stop_e,
                                                     persist_vars: pers_v,
