@@ -19,7 +19,7 @@ use crate::core::{
 };
 use crate::secrets::SecretsStore;
 
-use super::pipeline::{send_request_with_options, ExecutionHints, SendError, SendOptions};
+use super::pipeline::{send_request_with_options, ExecutionHints, SendError, SendOptions, SentRequest};
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RunnerItemResult {
@@ -752,6 +752,7 @@ pub fn run_collection_with_config(
                 });
             } else {
                 let sent_at = Utc::now();
+                let mut sent = SentRequest::default();
                 let result = send_request_with_options(
                     req,
                     ctx,
@@ -768,6 +769,7 @@ pub fn run_collection_with_config(
                         cancel: config.cancel.clone(),
                         ancestor_auth,
                         workspace_root: None,
+                        sent: Some(&mut sent),
                     },
                 );
 
@@ -818,7 +820,7 @@ pub fn run_collection_with_config(
                             name: req.name.clone(),
                             folder_path: folder_path.clone(),
                             method: req.method.as_str().into(),
-                            url: req.url.clone(),
+                            url: if sent.url.is_empty() { req.url.clone() } else { sent.url },
                             status: None,
                             elapsed_ms: None,
                             passed: false,
