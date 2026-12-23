@@ -4247,7 +4247,7 @@ pub(crate) fn ScriptsEditor(
     }
     rsx! {
         p { class: "hint",
-            "Supported: blitz.variables|environment|collectionVariables|globals (.get/set/unset/has/toObject/clear, replaceIn), vault, cookies, request (url.update/addQueryParams/getPath, method, headers.upsert/remove/has, body.update), response (code/status/responseTime/json/text/headers, to.be.ok/json/error, to.have.status/header/body/jsonBody), test/expect (Chai BDD + .and/.not/.deep/.nested), sendRequest, execution, info, visualizer, console.*, CryptoJS (MD5/SHA1/SHA256/SHA512/Hmac/Utf8/Base64/Hex), btoa/atob, URLSearchParams, setTimeout/clearTimeout, require('crypto-js'|'lodash'). pm./bru./bruno./insomnia. auto-convert to blitz."
+            "Supported: blitz.variables|environment|collectionVariables|globals (.get/set/unset/has/toObject/clear, replaceIn), vault, cookies, request (url.update/addQueryParams/getPath, method, headers.upsert/remove/has, body.update), response (code/status/responseTime/json/text/headers, to[.not].be.ok/json/error, to[.not].have.status/header/body/jsonBody/jsonSchema/responseTime), test/expect (Chai BDD + .and/.not/.deep/.nested), sendRequest, execution, info, visualizer, console.*, CryptoJS (MD5/SHA1/SHA256/SHA512/Hmac/Utf8/Base64/Hex), btoa/atob, URLSearchParams, setTimeout/clearTimeout, require('crypto-js'|'lodash'). pm./bru./bruno./insomnia. auto-convert to blitz."
         }
         label { "Pre-request" }
         div { class: "kv-actions",
