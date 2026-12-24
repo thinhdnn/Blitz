@@ -1926,52 +1926,6 @@ button.env-menu-row:hover,
   margin-bottom: var(--space-4);
 }
 
-.tree-section-head {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  min-height: 28px;
-  padding: 0 6px;
-  border-radius: 6px;
-  color: var(--text-muted);
-  cursor: pointer;
-  user-select: none;
-}
-
-.tree-section-head:hover {
-  background: var(--bg-hover);
-}
-
-.tree-section-head.drop-target {
-  outline: 1px solid var(--spot-green);
-  background: var(--accent-soft);
-}
-
-.tree-section-title {
-  flex: 1;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: 11px;
-  font-weight: 600;
-}
-
-.tree-section-count {
-  font-size: 11px;
-}
-
-.tree-unpushed {
-  flex-shrink: 0;
-  margin-left: auto;
-  padding: 0 6px;
-  border: 1px solid var(--warn);
-  border-radius: 6px;
-  background: none;
-  color: var(--warn);
-  font-size: 10px;
-  cursor: pointer;
-}
-
 .tree-row {
   display: flex;
   align-items: center;
@@ -5455,6 +5409,111 @@ details.json-fold:not([open]) > summary .json-fold-close-comma {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.repo-switcher-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: var(--space-2);
+}
+
+.repo-switcher-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--surface-border);
+  background: rgba(255, 255, 255, 0.02);
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.repo-switcher-row:hover {
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.repo-switcher-row.is-active {
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+
+.repo-switcher-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  margin: 0;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.repo-switcher-main:disabled {
+  cursor: default;
+}
+
+.repo-switcher-icon {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid var(--surface-border);
+  color: var(--text-muted);
+}
+
+.repo-switcher-row.is-active .repo-switcher-icon {
+  background: rgba(16, 185, 129, 0.12);
+  border-color: var(--accent-border);
+  color: var(--accent);
+}
+
+.repo-switcher-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.repo-switcher-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--text);
+}
+
+.repo-switcher-meta {
+  font-size: 11.5px;
+  line-height: 1.35;
+  font-family: var(--mono);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.repo-switcher-actions {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .settings-inline-row {

@@ -168,6 +168,33 @@ impl JsonStore {
         Ok(())
     }
 
+    /// Copy `snapshot.json`, `collections.json`, `environments.json`, and `vault.json`
+    /// into `<root>/backups/pre-switch-<timestamp>/` before wiping state on a repo switch.
+    pub fn backup_before_switch(&self) -> Result<Option<PathBuf>, StorageError> {
+        if is_read_only() {
+            return Ok(None);
+        }
+        let files = [
+            "collections.json",
+            "environments.json",
+            "vault.json",
+            "snapshot.json",
+        ];
+        if !files.iter().any(|f| self.root.join(f).is_file()) {
+            return Ok(None);
+        }
+        let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S-%3f");
+        let dest = self.root.join("backups").join(format!("pre-switch-{stamp}"));
+        fs::create_dir_all(&dest)?;
+        for file in files {
+            let src = self.root.join(file);
+            if src.is_file() {
+                fs::copy(&src, dest.join(file))?;
+            }
+        }
+        Ok(Some(dest))
+    }
+
     pub fn open_default() -> Result<Self, StorageError> {
         let base_root = Self::base_data_root();
         if let Some(session_name) = Self::active_session_name() {
@@ -483,25 +510,6 @@ fn restore_backups(backups: &[(PathBuf, PathBuf)]) {
             (self.snapshot_path(), text),
             (self.responses_path(), responses),
         ])
-    }
-
-    /// Copy the saved workspace to `backups/<time>/` and keep the five newest copies.
-    pub fn backup(&self) -> Result<PathBuf, StorageError> {
-        let all = self.root.join("backups");
-        let dir = all.join(chrono::Local::now().format("%Y-%m-%d_%H%M%S%3f").to_string());
-        fs::create_dir_all(&dir)?;
-        for name in ["collections.json", "snapshot.json", "vault.json"] {
-            let src = self.root.join(name);
-            if src.is_file() {
-                fs::copy(&src, dir.join(name))?;
-            }
-        }
-        let mut old: Vec<PathBuf> = fs::read_dir(&all)?.flatten().map(|e| e.path()).collect();
-        old.sort();
-        for stale in old.iter().rev().skip(5) {
-            let _ = fs::remove_dir_all(stale);
-        }
-        Ok(dir)
     }
 
     /// Persist view/tab/response state without re-serializing multi-MB `collections.json`.

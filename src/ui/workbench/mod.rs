@@ -2119,12 +2119,6 @@ pub fn Workbench() -> Element {
                     st.persist();
                 }
             }
-            SidebarAction::MakeSynced | SidebarAction::MakeLocal => {
-                if let Some(id) = evt.id {
-                    st.pending_share_change.set(Some(id));
-                }
-            }
-            SidebarAction::RetrySync => crate::ui::workbench::cloud::sync_unpushed(st),
             SidebarAction::Favorite => {
                 if let Some(id) = evt.id {
                     let mut cols = collections();
@@ -2571,12 +2565,8 @@ pub fn Workbench() -> Element {
                         st.notify("Settings saved", ToastLevel::Success);
                     }
                 } else {
-                    let turned_on = s.cloud_sync.enabled && !prev_cloud.enabled;
                     app_settings.set(s);
                     st.persist_now();
-                    if turned_on && !app_settings().cloud_sync.unpushed.is_empty() {
-                        cloud::sync_unpushed(st);
-                    }
                     let status = status_msg();
                     if status.starts_with("save error") {
                         st.notify(status, ToastLevel::Error);
@@ -2988,10 +2978,6 @@ pub fn Workbench() -> Element {
                     active_request_id: if show_settings() { None } else { active_request_id() },
                     history: history,
                     history_collapsed: app_settings().ui.history_collapsed,
-                    repo_name: app_settings().cloud_sync.repo_name(),
-                    sync_paused: !app_settings().cloud_sync.enabled,
-                    unpushed: app_settings().cloud_sync.unpushed,
-                    syncing: (st.cloud_busy)(),
                     on_event: on_sidebar,
                 }
                 div {
@@ -3944,7 +3930,6 @@ pub fn Workbench() -> Element {
                                             let loaded = load_synced_tree_with_secrets(
                                                 std::path::Path::new(&root),
                                                 &clone_path,
-                                                &Default::default(),
                                                 &cur_cols,
                                                 &cur_envs,
                                                 &cur_globals,

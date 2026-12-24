@@ -394,12 +394,6 @@ Sync team workspaces directly through Git without cloud intermediaries:
 3. **Sync:** Click **Sync** — Blitz pulls changes, handles merges, and pushes through standard Git (SSH or `gh` CLI).
 4. **Leak Prevention:** Passwords, tokens, and local secret variables are kept local and excluded from commits.
 
-The sidebar keeps shared and private collections apart. New collections start in **Local only** and never reach the repository. Drag one to **Synced** (or right-click → **Move to Synced**), confirm, and Blitz uploads it right away. Drag it back to stop sharing it.
-
-| Confirm before sharing | Synced and Local only |
-| :---: | :---: |
-| <img src="docs/screenshots/6.share-collection.png" alt="Confirmation shown before a collection is shared" width="440" /> | <img src="docs/screenshots/7.synced-and-local.png" alt="Sidebar split into Synced and Local only sections" width="440" /> |
-
 <p align="center">
   <img src="docs/screenshots/3.team-view.png" alt="Blitz Team Collaboration & Git Cloud Activity" width="900" style="border-radius: 8px; border: 1px solid rgba(255,255,255,0.1);" />
 </p>
